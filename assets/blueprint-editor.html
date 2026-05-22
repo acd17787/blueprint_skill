@@ -136,7 +136,14 @@ function drawForm(){
   const isKnowledge=doc.project_kind==='knowledge';
   const labels=isKnowledge?knowledgeDimensionLabels:dimensionLabels;
   if(isKnowledge&&!selected.dimensions.status)selected.dimensions.status='未开始';
-  let html=`${area('summary','一句话说明',selected.summary||'')}<p class="plain">${plainExplain(selected)}</p>`;
+  let html;
+  if(isKnowledge){
+    const st=selected.dimensions.status||'未开始';
+    const obj=selected.dimensions.objective||'还没有记录目标';
+    html=`<p class="plain status-bar">${statusTag(st)} ${escapeHtml(obj)}</p>${area('summary','一句话说明',selected.summary||'')}`;
+  }else{
+    html=`${area('summary','一句话说明',selected.summary||'')}<p class="plain">${plainExplain(selected)}</p>`;
+  }
   html+=field('name','名称',selected.name||'');
   html+=field('type_label','类型',typeLabels[selected.type]||selected.type||'模块');
   if(!isKnowledge)html+=field('code_path','对应文件或目录',selected.code_path||'');
