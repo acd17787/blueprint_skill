@@ -1,0 +1,241 @@
+version: "1.0"
+name: "blueprint-skill"
+description: "为代码仓库和非代码项目文件夹生成、更新、可视化项目蓝图的 Codex skill。"
+project_kind: hybrid
+
+components:
+  - id: skill-trigger-and-protocol
+    name: "Skill 触发与执行协议"
+    type: module
+    summary: "定义 blueprint-skill 何时触发，以及 /blueprint init、update、viz 的执行方式。"
+    dimensions:
+      strategy: "把触发描述、命令语义、核心流程、扫描启发、更新保护和最终响应要求集中在 SKILL.md，让其他 Codex 实例加载 skill 后能直接执行。"
+      logic: "通过 frontmatter description 触发；正文按命令、核心流程、扫描启发、更新规则、Agent Rule Block 和最终响应组织；执行时按需读取 schema、editor 参考和标准编辑器模板。"
+      interface: "用户可以使用 /blueprint init、/blueprint update、/blueprint viz，或用自然语言要求生成、同步、可视化项目蓝图。"
+      tradeoffs: "主文件保持可直接执行，详细 schema 与 UI 规范拆到 references，避免常驻上下文过重。"
+      risks: "如果继续增加更多项目类型，SKILL.md 可能再次变长，需要把行业/项目类型启发拆成独立 reference。"
+    depends_on:
+      - blueprint-schema-reference
+      - visual-editor-reference
+      - canonical-editor-template
+    code_path: SKILL.md
+    children:
+      - id: command-workflow
+        name: "命令工作流"
+        type: pipeline
+        summary: "把用户请求映射为 init、update 或 viz 操作。"
+        dimensions:
+          strategy: "用少量固定命令覆盖蓝图生命周期，降低用户表达成本。"
+          logic: "init 创建蓝图、编辑器和 agent 规则；update 重扫并合并结构变化；viz 只刷新编辑器。自然语言请求映射到最近命令。"
+          interface: "/blueprint init、/blueprint update、/blueprint viz。"
+        code_path: SKILL.md
+      - id: project-kind-routing
+        name: "项目场景识别"
+        type: module
+        summary: "区分代码项目、非代码知识项目和混合项目，决定蓝图抽象方式。"
+        dimensions:
+          strategy: "避免把非代码项目强行解释成软件架构，让蓝图也能服务商业、研究、运营、法律、内容和知识管理文件夹。"
+          logic: "扫描文件类型、入口文档、源码比例和用户意图；代码项目建模架构和行为，知识项目建模决策流、材料来源、交付物和运营机制。"
+          interface: "输出 project_kind: code、knowledge 或 hybrid，并影响 components、file_groups 和依赖解释方式。"
+        code_path: SKILL.md
+      - id: scanning-heuristics
+        name: "扫描启发规则"
+        type: module
+        summary: "指导如何从不同项目类型中抽取有推理价值的组件，而不是生成文件清单。"
+        dimensions:
+          strategy: "以项目结构边界和 AI 后续工作需要为中心，避免把每个文件、函数或配置都机械写入组件树。"
+          logic: "先识别项目类型和主入口，再按语言、框架或知识项目规则选择 module、pipeline、service、ui、report、agreement、prompt 等组件类型。"
+          interface: "适用于 Python、JavaScript/TypeScript、C#/.NET、文档/skill/prompt/policy 项目，以及业务研究类文件夹。"
+        code_path: SKILL.md
+      - id: update-preservation-rules
+        name: "更新保护规则"
+        type: module
+        summary: "保证 update 不覆盖人工填写的设计意图、文件归类和问题方案。"
+        dimensions:
+          strategy: "把蓝图视为人机共写的结构契约，保护人工策略、逻辑、权衡、风险、文件说明和排错经验。"
+          logic: "按 id、code_path、规范化名称匹配组件；刷新机械字段；保留 dimensions、file_groups、problem_solutions；不确定匹配要在结果中说明。"
+          interface: "作用于已有 .blueprint.yaml 的 /blueprint update。"
+        code_path: SKILL.md
+
+  - id: blueprint-schema-reference
+    name: "蓝图 Schema 参考"
+    type: config
+    summary: "规定 .blueprint.yaml 的字段、组件结构、文件归类和问题方案写法。"
+    dimensions:
+      strategy: "把 YAML 结构规范从主 skill 拆出，便于写蓝图时按需加载，也便于 schema 独立演进。"
+      logic: "定义 version、name、description、project_kind、components、config；组件包含 id、name、type、summary、dimensions、depends_on、code_path、children。"
+      interface: "被 SKILL.md 在写入或更新 .blueprint.yaml 前引用。"
+      tradeoffs: "当前是人读规范，没有独立机器校验脚本；复杂蓝图未来可增加 validate 脚本。"
+      risks: "如果 schema 变更没有同步编辑器，文件归类或问题方案页面可能无法显示新字段。"
+    code_path: references/schema.md
+
+  - id: visual-editor-reference
+    name: "可视化编辑器参考"
+    type: ui
+    summary: "规定 blueprint-editor.html 的本地单页编辑器能力、视觉一致性和验证方式。"
+    dimensions:
+      strategy: "把前端编辑器行为和 UI 约束与主执行协议分离，避免不同 IDE 从零写出风格漂移的编辑器。"
+      logic: "要求优先复制 canonical 模板；支持 D3 树状/放射布局、全貌缩放、拖动节点、文件归类页、问题方案页、中文维度标签和隐藏诊断菜单。"
+      interface: "指导创建或修改 blueprint-editor.html。"
+      tradeoffs: "单文件 HTML 便于投放到任意项目根目录，但依赖 CDN，离线环境需要后续 vendor 化。"
+      risks: "如果直接重写 HTML 而不是复制模板，容易丢失文件归类、问题方案、更多菜单、全貌和交互细节。"
+    depends_on:
+      - canonical-editor-template
+    code_path: references/editor.md
+
+  - id: canonical-editor-template
+    name: "标准编辑器模板"
+    type: ui
+    summary: "作为所有项目副本的 canonical blueprint-editor.html，约束 UI 和交互一致性。"
+    dimensions:
+      strategy: "用资产模板降低实现自由度，让不同 IDE/Agent 生成的编辑器保持同一信息架构和交互习惯。"
+      logic: "模板包含顶部工具栏、架构蓝图/文件归类/问题方案三个视图、树状/放射/全貌布局控制、更多菜单、隐藏诊断、节点详情面板和 YAML 导入导出。"
+      interface: "复制到目标项目根目录为 blueprint-editor.html；需要改 UI 时先改根目录模板，再同步 assets 模板。"
+      tradeoffs: "复制模板比从规范重写更稳定，但要求维护者记得同步根文件与 assets 副本。"
+      risks: "根目录 blueprint-editor.html 和 assets/blueprint-editor.html 若不同步，后续 /blueprint viz 可能复制旧版。"
+    depends_on:
+      - visual-editor-reference
+    code_path: assets/blueprint-editor.html
+    children:
+      - id: working-editor-copy
+        name: "当前工作编辑器"
+        type: ui
+        summary: "skill 本体目录下可直接打开和测试的编辑器副本。"
+        dimensions:
+          strategy: "保留一个根目录副本便于本 skill 自测和快速预览。"
+          logic: "与 assets 模板内容保持一致；本地服务根路径默认打开该文件。"
+          interface: "http://localhost:8765/ 或 http://localhost:8765/blueprint-editor.html。"
+        code_path: blueprint-editor.html
+
+  - id: local-editor-server
+    name: "本地编辑器服务"
+    type: service
+    summary: "提供无框架 HTTP 静态服务，让浏览器可以 fetch ./.blueprint.yaml。"
+    dimensions:
+      strategy: "解决 file:// 下 fetch 本地 YAML 受限的问题，让编辑器在任意项目目录里用 Node 快速启动。"
+      logic: "以脚本所在目录为 root；/ 映射到 blueprint-editor.html；按扩展名返回 UTF-8 Content-Type；支持 --port 和 --host 参数。"
+      interface: "node serve-blueprint-editor.js --port=8765 --host=127.0.0.1。"
+      tradeoffs: "实现极简、无依赖；不提供目录浏览、写回磁盘或鉴权。"
+      risks: "如果 host 设为 0.0.0.0，会暴露给局域网；只做本机测试时优先用 127.0.0.1。"
+    depends_on:
+      - canonical-editor-template
+    code_path: serve-blueprint-editor.js
+
+  - id: skill-ui-metadata
+    name: "Skill UI 元数据"
+    type: config
+    summary: "为 Codex skill 列表提供显示名称、短描述和默认提示。"
+    dimensions:
+      strategy: "让 skill 在 UI 中更易识别，同时不把展示信息混进执行说明。"
+      logic: "agents/openai.yaml 保存 display_name、short_description、default_prompt，并随 SKILL.md 的能力范围更新。"
+      interface: "由 Codex skill 系统读取。"
+    code_path: agents/openai.yaml
+
+  - id: agent-collaboration-rules
+    name: "AI 协作规则"
+    type: config
+    summary: "告诉后续 AI 助手在结构性修改前读取并维护 .blueprint.yaml。"
+    dimensions:
+      strategy: "把蓝图变成项目级协作契约，减少 AI IDE 重复摸索和结构漂移。"
+      logic: "CLAUDE.md 中追加 Project Blueprint 规则块，要求结构性修改同步蓝图，并在请求与蓝图冲突时提示。"
+      interface: "被 Claude/Codex/其他 AI IDE 作为项目指令读取。"
+    depends_on:
+      - skill-trigger-and-protocol
+    code_path: CLAUDE.md
+
+config:
+  skill_name: blueprint-skill
+  primary_language: zh-CN
+  artifact_files:
+    - .blueprint.yaml
+    - blueprint-editor.html
+    - assets/blueprint-editor.html
+    - CLAUDE.md
+  file_groups:
+    - id: skill-instructions
+      name: "Skill 执行说明"
+      summary: "决定 blueprint-skill 如何触发、扫描、更新和交付结果的核心说明。"
+      files:
+        - path: SKILL.md
+          role: "skill 主入口，定义命令、核心流程、代码/非代码项目扫描规则、更新保护和最终响应。"
+        - path: CLAUDE.md
+          role: "项目级 AI 协作规则，要求后续助手读取并维护蓝图。"
+    - id: schema-and-editor-references
+      name: "Schema 与编辑器规范"
+      summary: "按需加载的详细规范，控制 YAML 结构和 HTML 编辑器行为。"
+      files:
+        - path: references/schema.md
+          role: "定义 .blueprint.yaml 字段、组件、project_kind、file_groups 和 problem_solutions。"
+        - path: references/editor.md
+          role: "定义标准编辑器必须具备的视图、布局、菜单、中文标签和验证方式。"
+    - id: editor-runtime
+      name: "编辑器运行文件"
+      summary: "可复制到项目根目录并通过本地 HTTP 服务打开的蓝图编辑器。"
+      files:
+        - path: blueprint-editor.html
+          role: "skill 本体的当前工作编辑器副本，用于自测和预览。"
+        - path: assets/blueprint-editor.html
+          role: "canonical 编辑器模板，其他项目应优先复制这一版。"
+        - path: serve-blueprint-editor.js
+          role: "本地静态服务，解决浏览器 fetch .blueprint.yaml 的限制。"
+    - id: metadata-and-generated-state
+      name: "元数据与运行痕迹"
+      summary: "skill 展示元数据、当前蓝图和本地服务日志。"
+      files:
+        - path: agents/openai.yaml
+          role: "Codex UI 读取的显示名称、短描述和默认提示。"
+        - path: .blueprint.yaml
+          role: "本 skill 自身的结构、文件归类和问题方案蓝图。"
+        - path: http-server.out.log
+          role: "历史 HTTP 服务输出日志，可用于排查但不是核心资料。"
+        - path: http-server.err.log
+          role: "历史 HTTP 服务错误日志，可用于排查但不是核心资料。"
+        - path: node-server.out.log
+          role: "Node 本地服务输出日志。"
+        - path: node-server.err.log
+          role: "Node 本地服务错误日志。"
+  problem_solutions:
+    - id: powershell-utf8-display
+      problem: "PowerShell 中 Get-Content 显示中文 YAML/HTML 为乱码，容易误判文件损坏。"
+      symptoms:
+        - "终端出现 鍛、鏂、涓、鈥 等字符。"
+        - "浏览器或 Python 按 UTF-8 读取时内容实际是正常中文。"
+      root_cause: "Windows 终端显示编码与文件 UTF-8 编码不一致，显示层误解码。"
+      solution: "用 Python read_text(encoding='utf-8')、浏览器渲染或 YAML 解析结果确认文件本体；不要把 PowerShell 的乱码复制回源文件。"
+      avoid:
+        - "不要因为控制台显示乱码就整文件重写。"
+        - "不要把终端乱码当作项目事实写入蓝图。"
+      files:
+        - .blueprint.yaml
+        - blueprint-editor.html
+    - id: editor-style-drift
+      problem: "不同 IDE 从零生成 blueprint-editor.html 时，UI 和交互偏离标准版。"
+      symptoms:
+        - "缺少 文件归类、问题方案、更多、全貌、中文维度标签等能力。"
+        - "出现项目品牌化头部、渐变视觉、重复菜单或不一致的节点详情面板。"
+      root_cause: "旧规范只描述行为，没有强制复用 canonical HTML 模板。"
+      solution: "优先复制 assets/blueprint-editor.html；需要调整时先改根目录工作副本，再同步 assets 模板和目标项目副本。"
+      avoid:
+        - "不要每次从零写编辑器壳。"
+        - "不要把低频操作直接铺在工具栏外层。"
+      files:
+        - references/editor.md
+        - blueprint-editor.html
+        - assets/blueprint-editor.html
+    - id: local-editor-connection
+      problem: "浏览器打开 localhost/127.0.0.1 时出现连接被拒绝或空白页。"
+      symptoms:
+        - "ERR_CONNECTION_REFUSED。"
+        - "直接双击 HTML 后无法自动 fetch .blueprint.yaml。"
+        - "页面依赖缺失时图形区域空白。"
+      root_cause: "本地服务未启动、端口不一致、file:// 安全限制，或 CDN 依赖无法加载。"
+      solution: "在项目目录运行 serve-blueprint-editor.js，并使用实际端口访问；页面会在依赖缺失时显示错误而不是静默空白。"
+      avoid:
+        - "不要只刷新浏览器而不检查端口监听。"
+        - "不要把 file:// 下 fetch 失败当成 YAML 损坏。"
+      files:
+        - serve-blueprint-editor.js
+        - blueprint-editor.html
+  validation:
+    skill_validate: "python C:\\Users\\Biz Johnson\\.codex\\skills\\.system\\skill-creator\\scripts\\quick_validate.py <skill-root>"
+    editor_script_check: "extract inline script blocks and parse each with node vm.Script"

@@ -1,0 +1,3 @@
+display_name: Blueprint Skill
+short_description: Generate and maintain project blueprint YAML, file maps, problem logs, and a visual editor for code or knowledge projects.
+default_prompt: Use this skill to initialize, update, or visualize a project blueprint for a codebase or non-code project folder.
