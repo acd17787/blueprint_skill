@@ -1,0 +1,283 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蓝图编辑器</title>
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4/dist/js-yaml.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+:root{font-family:"Microsoft YaHei UI","Segoe UI",Arial,sans-serif;color:#1f2937;background:#f6f7f9}body{margin:0;overflow:hidden}.toolbar{min-height:52px;background:#111827;color:white;display:flex;align-items:center;gap:10px;padding:8px 14px;box-sizing:border-box;flex-wrap:wrap}.toolbar input[type=search]{width:min(280px,100%);padding:8px;border-radius:6px;border:0}.toolbar button,.toolbar label{background:#374151;color:white;border:0;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px;white-space:nowrap}.toolbar button.active{background:#0f766e}.toolbar input[type=file]{display:none}.layout-group{display:flex;align-items:center;gap:4px;border:1px solid #4b5563;border-radius:8px;padding:3px;background:#1f2937}.layout-group span{font-size:12px;color:#cbd5e1;padding:0 6px}.layout-group button{background:#374151;padding:7px 9px}.layout-group button.mode-active{background:#2563eb}.layout-group #fitBtn{background:#52525b}.tool-menu{position:relative}.tool-panel{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:10;min-width:168px;background:#111827;border:1px solid #374151;border-radius:8px;padding:8px;box-shadow:0 14px 32px rgba(15,23,42,.28)}.tool-panel.open{display:grid;gap:7px}.tool-panel button,.tool-panel label{width:100%;text-align:left;background:#374151;box-sizing:border-box}.debug-toggle{background:#4b5563}.debug-box{display:none;margin:0;padding:10px 14px;background:#fff7ed;color:#7c2d12;border-bottom:1px solid #fed7aa;white-space:pre-wrap;font:12px Consolas,monospace}.debug-box.open{display:block}.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);height:calc(100vh - var(--top-height, 52px));min-height:360px}.wrap.hidden,.file-page.hidden,.problem-page.hidden{display:none}.graph-shell{min-width:0;min-height:0;overflow:hidden;background:white}#graph{display:block;width:100%;height:100%;background:white}.file-page,.problem-page{height:calc(100vh - var(--top-height, 52px));overflow:auto;background:#f8fafc;padding:18px 22px;box-sizing:border-box}.file-grid,.problem-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.file-group,.problem-card{background:white;border:1px solid #e5e7eb;border-radius:8px;padding:14px}.file-group h3,.problem-card h3{margin:0 0 6px;font-size:16px}.file-group p,.problem-card p{margin:0 0 10px;color:#64748b;line-height:1.5}.file-list{display:grid;gap:8px}.file-item{border-top:1px solid #f1f5f9;padding-top:8px}.file-path,.problem-files{font-family:Consolas,monospace;color:#0f172a;font-size:12px;word-break:break-all}.file-role{color:#475569;font-size:13px;line-height:1.45;margin-top:3px}.problem-section{margin-top:10px}.problem-section strong{display:block;font-size:12px;color:#0f766e;margin-bottom:4px}.problem-section ul{margin:0;padding-left:18px;color:#475569;line-height:1.45}.panel{border-left:1px solid #d1d5db;padding:14px;overflow:auto;background:#f8fafc}.plain{background:white;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin:0 0 12px;color:#334155;line-height:1.55}.field{display:grid;gap:5px;margin-bottom:10px}.field label{font-size:12px;color:#4b5563}.field input,.field textarea{font:inherit;border:1px solid #cbd5e1;border-radius:6px;padding:8px;background:white;min-width:0}.field textarea{min-height:72px;resize:vertical}.status{margin-left:auto;color:#d1d5db;font-size:12px}.node{cursor:pointer}.node circle{stroke:white;stroke-width:2px}.node text{font-size:12px;paint-order:stroke;stroke:white;stroke-width:3px;stroke-linejoin:round;fill:#111827}.link{fill:none;stroke:#cbd5e1;stroke-width:1.5px}.dim{border-top:1px solid #e5e7eb;padding-top:10px;margin-top:10px}.error{color:#fca5a5}.selected circle{stroke:#111827;stroke-width:4px}.dragging circle{stroke:#0f172a;stroke-width:5px}
+.field select{font:inherit;border:1px solid #cbd5e1;border-radius:6px;padding:8px;background:white;min-width:0;cursor:pointer}
+.status-tag{display:inline-block;padding:1px 10px;border-radius:10px;font-size:11px;font-weight:600;line-height:1.7;margin-left:6px}
+.status-tag.st-not-started{background:#e2e8f0;color:#475569}
+.status-tag.st-in-progress{background:#dbeafe;color:#1d40af}
+.status-tag.st-done{background:#dcfce7;color:#15803d}
+.status-tag.st-blocked{background:#fce4ec;color:#b91c1c}
+@media (max-width:760px){body{overflow:auto}.wrap{grid-template-columns:1fr;grid-template-rows:minmax(420px,58vh) minmax(320px,42vh);height:auto}.file-page,.problem-page{height:auto;min-height:520px}.panel{border-left:0;border-top:1px solid #d1d5db}.status{width:100%;margin-left:0}.tool-panel{left:0;right:auto}}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <strong>项目蓝图</strong>
+  <button id="blueprintViewBtn" class="active">架构蓝图</button>
+  <button id="filesViewBtn">文件归类</button>
+  <button id="problemsViewBtn">问题方案</button>
+  <div class="layout-group" aria-label="布局控制">
+    <span>布局</span>
+    <button id="treeBtn" class="mode-active" title="按层级从左到右展开">树状</button>
+    <button id="radialBtn" title="按中心向外辐射展开">放射</button>
+    <button id="fitBtn" title="把所有节点缩放到可见范围">全貌</button>
+  </div>
+  <div class="tool-menu">
+    <button id="toolsBtn">更多</button>
+    <div id="toolsPanel" class="tool-panel">
+      <button id="loadBtn">重新加载蓝图</button>
+      <label>打开 YAML<input id="file" type="file" accept=".yaml,.yml"></label>
+      <button id="exportBtn">导出 YAML</button>
+      <button id="debugBtn" class="debug-toggle">诊断信息</button>
+    </div>
+  </div>
+  <input id="search" type="search" placeholder="搜索组件">
+  <span id="status" class="status"></span>
+</div><pre id="debug" class="debug-box"></pre>
+<div class="wrap">
+  <div class="graph-shell"><svg id="graph"></svg></div>
+  <aside class="panel"><h2 id="panelTitle">选择一个节点</h2><div id="form"></div></aside>
+</div>
+<section id="filePage" class="file-page hidden">
+  <h2>项目内文件归类</h2>
+  <p class="plain">这里按用途整理文件，帮助你快速判断“我要改哪个文件”。它和架构蓝图分开显示，避免把设计意图和文件清单混在一起。</p>
+  <div id="fileGroups" class="file-grid"></div>
+</section>
+<section id="problemPage" class="problem-page hidden">
+  <h2>开发测试问题与可行方案</h2>
+  <p class="plain">这里记录开发、测试和部署时已经踩过的坑，给 AI IDE 和后来维护者快速读取，避免重复试错。</p>
+  <div id="problemGroups" class="problem-grid"></div>
+</section>
+<script>
+const debugLines = [];
+function debug(message) {
+  debugLines.push(new Date().toLocaleTimeString() + ' ' + message);
+  const box = document.getElementById('debug');
+  if (box) box.textContent = debugLines.join('\n');
+}
+window.addEventListener('error', event => debug('ERROR: ' + (event.message || event.error)));
+window.addEventListener('unhandledrejection', event => debug('PROMISE: ' + (event.reason && event.reason.message ? event.reason.message : event.reason)));
+debug('页面脚本已启动：' + location.href);
+debug('依赖检查：d3=' + Boolean(window.d3) + ', jsyaml=' + Boolean(window.jsyaml));
+if (!window.d3 || !window.jsyaml) {
+  const missing = [
+    !window.d3 ? 'D3.js' : null,
+    !window.jsyaml ? 'js-yaml' : null
+  ].filter(Boolean).join(', ');
+  document.getElementById('status').textContent = '依赖缺失：' + missing;
+  document.getElementById('status').className = 'status error';
+  document.getElementById('graph').outerHTML = '<main style="padding:24px;background:white"><h1>蓝图编辑器</h1><p>页面依赖没有加载成功：' + missing + '。</p><p>如果你是直接双击打开 HTML，请确认浏览器能访问 cdn.jsdelivr.net，或用本地 HTTP 服务打开。</p><p>当前页面不会继续渲染图形，以避免显示成空白页。</p></main>';
+  throw new Error('Missing dependency: ' + missing);
+}
+const colors={module:'#2563eb',class:'#dc2626',function:'#16a34a',pipeline:'#f97316',config:'#9333ea',service:'#0891b2',ui:'#db2777',data:'#64748b',test:'#475569'};
+const dimensionLabels={strategy:'为什么这样设计',logic:'它怎么工作',interface:'怎么和外界连接',config:'可调设置',tradeoffs:'取舍',risks:'风险'};
+const typeLabels={module:'模块',class:'类/对象',function:'功能',pipeline:'流程',config:'配置',service:'服务',ui:'界面',data:'数据',test:'测试'};
+const STATUS_OPTIONS=['未开始','进行中','已完成','阻塞'];
+const knowledgeDimensionLabels={objective:'目标',status:'状态/进度',strategy:'策略',logic:'执行方案',tradeoffs:'权衡',risks:'风险'};
+let doc={version:'1.0',name:'Untitled',description:'',components:[]},root,selected,layout='tree';
+const svg=d3.select('#graph'),g=svg.append('g');
+const zoom=d3.zoom().scaleExtent([0.15,3]).on('zoom',event=>g.attr('transform',event.transform));
+svg.call(zoom);
+let hasFitView=false;
+function updateTopHeight(){const debug=document.querySelector('#debug');document.documentElement.style.setProperty('--top-height',document.querySelector('.toolbar').offsetHeight+(debug.classList.contains('open')?debug.offsetHeight:0)+'px')}
+function escapeText(value){return String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
+window.addEventListener('resize',()=>{updateTopHeight();render(false)});
+function setStatus(message,isError=false){const status=document.getElementById('status');status.textContent=message;status.className=isError?'status error':'status'}
+function escapeHtml(value){return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')}
+function toTree(){return {id:'root',name:doc.name||'Project',type:'module',summary:doc.description||'',children:doc.components||[],_root:true}}
+function flatten(node,out=[]){out.push(node);(node.children||[]).forEach(child=>flatten(child,out));return out}
+function render(){
+  updateTopHeight();
+  root=d3.hierarchy(toTree());
+  const box=document.querySelector('.graph-shell').getBoundingClientRect();
+  const width=Math.max(320,box.width),height=Math.max(320,box.height);
+  svg.attr('viewBox',[0,0,width,height]);
+  let nodes,links;
+  if(layout==='radial'){
+    layoutRadial(root,width,height);
+    nodes=root.descendants();links=root.links();
+  }else{
+    d3.tree().nodeSize([64,220])(root);
+    nodes=root.descendants();links=root.links();
+    const minX=d3.min(nodes,node=>node.x)||0;
+    nodes.forEach(node=>{node.x2=node.y+60;node.y2=node.x-minX+50});
+  }
+  g.selectAll('*').remove();
+  g.selectAll('path').data(links).join('path').attr('class','link').attr('d',link=>`M${link.source.x2},${link.source.y2} C${(link.source.x2+link.target.x2)/2},${link.source.y2} ${(link.source.x2+link.target.x2)/2},${link.target.y2} ${link.target.x2},${link.target.y2}`);
+  const drag=d3.drag()
+    .on('start',function(event,item){d3.select(this).classed('dragging',true);item.data._manual={x:item.x2,y:item.y2}})
+    .on('drag',function(event,item){const [x,y]=d3.pointer(event,g.node());item.data._manual={x,y};d3.select(this).attr('transform',`translate(${x},${y})`);updateLinks()})
+    .on('end',function(){d3.select(this).classed('dragging',false)});
+  nodes.forEach(item=>{if(item.data._manual){item.x2=item.data._manual.x;item.y2=item.data._manual.y}});
+  const node=g.selectAll('g.node').data(nodes,item=>item.data.id).join('g').attr('class',item=>'node '+(selected&&selected.id===item.data.id?'selected':'')).attr('transform',item=>`translate(${item.x2},${item.y2})`).on('click',(event,item)=>{selected=item.data;drawForm();render()}).call(drag);
+  node.append('circle').attr('r',item=>item.data._root?12:9).attr('fill',item=>colors[item.data.type]||'#6b7280');
+  node.append('text').attr('x',14).attr('y',4).text(item=>item.data.name||item.data.id);
+  function updateLinks(){
+    g.selectAll('path.link').attr('d',link=>`M${link.source.data._manual?.x??link.source.x2},${link.source.data._manual?.y??link.source.y2} C${((link.source.data._manual?.x??link.source.x2)+(link.target.data._manual?.x??link.target.x2))/2},${link.source.data._manual?.y??link.source.y2} ${((link.source.data._manual?.x??link.source.x2)+(link.target.data._manual?.x??link.target.x2))/2},${link.target.data._manual?.y??link.target.y2} ${link.target.data._manual?.x??link.target.x2},${link.target.data._manual?.y??link.target.y2}`);
+  }
+  updateLinks();
+  if(!hasFitView){fitView();hasFitView=true}
+}
+function field(id,label,value){return `<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${escapeHtml(value)}"></div>`}
+function area(id,label,value){return `<div class="field"><label for="${id}">${label}</label><textarea id="${id}">${escapeHtml(value)}</textarea></div>`}
+function select(id,label,value,options){const opts=options.map(o=>`<option value="${escapeHtml(o)}"${value===o?' selected':''}>${escapeHtml(o)}</option>`).join('');return `<div class="field"><label for="${id}">${label}</label><select id="${id}">${opts}</select></div>`}
+function drawForm(){
+  const form=document.getElementById('form');
+  if(!selected||selected._root){document.getElementById('panelTitle').textContent=doc.name||'项目';form.innerHTML='<p>根节点在这个轻量编辑器中只读。</p>';return}
+  document.getElementById('panelTitle').textContent=selected.name||selected.id;
+  selected.dimensions=selected.dimensions||{};
+  const isKnowledge=doc.project_kind==='knowledge';
+  const labels=isKnowledge?knowledgeDimensionLabels:dimensionLabels;
+  if(isKnowledge&&!selected.dimensions.status)selected.dimensions.status='未开始';
+  let html=`${area('summary','一句话说明',selected.summary||'')}<p class="plain">${plainExplain(selected)}</p>`;
+  html+=field('name','名称',selected.name||'');
+  html+=field('type_label','类型',typeLabels[selected.type]||selected.type||'模块');
+  if(!isKnowledge)html+=field('code_path','对应文件或目录',selected.code_path||'');
+  if(isKnowledge)html+=select('dim_status','状态/进度',selected.dimensions.status,STATUS_OPTIONS);
+  html+=field('depends_on',isKnowledge?'前置依赖':'它依赖谁',Array.isArray(selected.depends_on)?selected.depends_on.join(', '):'');
+  html+=`<div class="dim"><strong>详细说明</strong><div id="dims"></div><button id="addDim">添加说明项</button></div>`;
+  form.innerHTML=html;
+  document.getElementById('type_label').readOnly=true;
+  const commonKeys=['name','summary'];
+  (isKnowledge?commonKeys:commonKeys.concat('code_path')).forEach(key=>{const el=document.getElementById(key);if(el)el.oninput=event=>{selected[key]=event.target.value;render()}});
+  document.getElementById('depends_on').oninput=event=>selected.depends_on=event.target.value.split(',').map(item=>item.trim()).filter(Boolean);
+  const dimBox=document.getElementById('dims');
+  const hiddenDims=isKnowledge?['interface','config','status']:[];
+  let dimKeys=[];
+  if(isKnowledge){dimKeys=['objective'];Object.keys(selected.dimensions).forEach(k=>{if(!['objective','interface','config','status'].includes(k)&&!dimKeys.includes(k))dimKeys.push(k)})}else dimKeys=Object.keys(selected.dimensions);
+  dimKeys.forEach(key=>{
+    if(hiddenDims.includes(key))return;
+    const id='dim_'+key;
+    dimBox.insertAdjacentHTML('beforeend',area(id,labels[key]||key,typeof selected.dimensions[key]==='string'?selected.dimensions[key]:JSON.stringify(selected.dimensions[key],null,2)));
+    document.getElementById(id).oninput=event=>{try{selected.dimensions[key]=key==='config'?JSON.parse(event.target.value):event.target.value}catch{selected.dimensions[key]=event.target.value}};
+  });
+  const statusSel=document.getElementById('dim_status');
+  if(statusSel)statusSel.onchange=event=>{selected.dimensions.status=event.target.value;render()};
+  document.getElementById('addDim').onclick=()=>{const key=prompt('说明项键名，例如 risks 或 owner');if(key&&!hiddenDims.includes(key)){selected.dimensions[key]='TODO:';drawForm()}};
+}
+function statusTag(val){
+  const m={'未开始':'st-not-started','进行中':'st-in-progress','已完成':'st-done','阻塞':'st-blocked'};
+  return `<span class="status-tag ${m[val]||'st-not-started'}">${escapeHtml(val||'未开始')}</span>`;
+}
+function plainExplain(node){
+  if(doc.project_kind==='knowledge'){
+    const type=typeLabels[node.type]||node.type||'部分';
+    const name=node.name||node.id;
+    const summary=node.summary||'还没有填写一句话说明';
+    const obj=node.dimensions?.objective||'还没有记录目标';
+    const st=node.dimensions?.status||'未开始';
+    const deps=Array.isArray(node.depends_on)&&node.depends_on.length?'前置依赖：'+node.depends_on.join('、')+'。':'没有记录前置依赖。';
+    return `${name} 是这个项目里的“${type}”。${summary}。目标：${obj}。状态：${statusTag(st)}。${deps}`;
+  }
+  const type=typeLabels[node.type]||node.type||'部分';
+  const name=node.name||node.id;
+  const summary=node.summary||'还没有填写一句话说明';
+  const why=node.dimensions?.strategy||'还没有说明为什么这样设计';
+  const how=node.dimensions?.logic||'还没有说明它怎么工作';
+  const deps=Array.isArray(node.depends_on)&&node.depends_on.length?`它需要依赖：${node.depends_on.join('、')}。`:'它没有记录明确依赖。';
+  return `${name} 是这个项目里的“${type}”。简单说，${summary}。为什么存在：${why}。怎么工作：${how}。${deps}`;
+}
+function layoutRadial(root,width,height){
+  const cx=width/2,cy=height/2;
+  const maxDepth=Math.max(1,d3.max(root.descendants(),node=>node.depth)||1);
+  const maxR=Math.max(150,Math.min(width,height)/2-92);
+  root.x2=cx;root.y2=cy;root.angle=-Math.PI/2;
+  const top=root.children||[];
+  const step=(Math.PI*2)/Math.max(1,top.length);
+  function leafCount(node){
+    if(!node.children||!node.children.length)return 1;
+    return node.children.reduce((sum,child)=>sum+leafCount(child),0);
+  }
+  function place(node,start,end){
+    const angle=(start+end)/2;
+    const radius=(node.depth/maxDepth)*maxR;
+    node.angle=angle;
+    node.x2=cx+Math.cos(angle)*radius;
+    node.y2=cy+Math.sin(angle)*radius;
+    if(!node.children||!node.children.length)return;
+    const total=node.children.reduce((sum,child)=>sum+leafCount(child),0);
+    let cursor=start;
+    node.children.forEach(child=>{
+      const span=(end-start)*(leafCount(child)/total);
+      place(child,cursor,cursor+span);
+      cursor+=span;
+    });
+  }
+  top.forEach((child,index)=>{
+    const start=-Math.PI/2+index*step-step*.42;
+    const end=-Math.PI/2+index*step+step*.42;
+    place(child,start,end);
+  });
+}
+function fitView(){
+  const bounds=g.node().getBBox();
+  const box=document.querySelector('.graph-shell').getBoundingClientRect();
+  const width=Math.max(320,box.width),height=Math.max(320,box.height);
+  if(!bounds.width||!bounds.height)return;
+  const padding=56;
+  const scale=Math.min(1.4,Math.max(0.15,Math.min((width-padding*2)/bounds.width,(height-padding*2)/bounds.height)));
+  const tx=(width-bounds.width*scale)/2-bounds.x*scale;
+  const ty=(height-bounds.height*scale)/2-bounds.y*scale;
+  svg.transition().duration(260).call(zoom.transform,d3.zoomIdentity.translate(tx,ty).scale(scale));
+}
+async function loadDefault(){
+  try{debug('正在读取 ./.blueprint.yaml');const response=await fetch('./.blueprint.yaml');debug('蓝图响应：'+response.status);if(!response.ok)throw new Error(response.status+' '+response.statusText);doc=jsyaml.load(await response.text());debug('蓝图解析完成：'+(doc.components||[]).length+' 个组件');selected=null;hasFitView=false;render();renderFileGroups();renderProblems();debug('渲染完成：'+document.querySelectorAll('g.node').length+' 个节点');setStatus('已加载 .blueprint.yaml')}
+  catch(error){debug('加载失败：'+error.message);setStatus('加载失败，请使用“打开 YAML”。'+error.message,true)}
+}
+function renderFileGroups(){
+  const box=document.getElementById('fileGroups');
+  const groups=doc.config?.file_groups||[];
+  if(!groups.length){box.innerHTML='<p class="plain">这个蓝图还没有记录文件归类。可以在 .blueprint.yaml 的 config.file_groups 中添加。</p>';return}
+  box.innerHTML=groups.map(group=>`<article class="file-group"><h3>${escapeText(group.name||group.id)}</h3><p>${escapeText(group.summary||'')}</p><div class="file-list">${(group.files||[]).map(file=>`<div class="file-item"><div class="file-path">${escapeText(file.path||file)}</div><div class="file-role">${escapeText(file.role||'')}</div></div>`).join('')}</div></article>`).join('');
+}
+function renderProblems(){
+  const box=document.getElementById('problemGroups');
+  const items=doc.config?.problem_solutions||[];
+  if(!items.length){box.innerHTML='<p class="plain">这个蓝图还没有记录问题方案。可以在 .blueprint.yaml 的 config.problem_solutions 中添加。</p>';return}
+  box.innerHTML=items.map(item=>`<article class="problem-card"><h3>${escapeText(item.problem||item.id)}</h3><p>${escapeText(item.root_cause||'')}</p>${problemList('现象',item.symptoms)}<div class="problem-section"><strong>可行方案</strong><p>${escapeText(item.solution||'')}</p></div>${problemList('不要再试',item.avoid)}<div class="problem-section"><strong>相关文件/命令</strong><div class="problem-files">${(item.files||[]).map(escapeText).join('<br>')}</div></div></article>`).join('');
+}
+function problemList(title,items){
+  if(!Array.isArray(items)||!items.length)return '';
+  return `<div class="problem-section"><strong>${title}</strong><ul>${items.map(item=>`<li>${escapeText(item)}</li>`).join('')}</ul></div>`;
+}
+function setView(view){
+  const isFiles=view==='files';
+  const isProblems=view==='problems';
+  document.querySelector('.wrap').classList.toggle('hidden',isFiles||isProblems);
+  document.getElementById('filePage').classList.toggle('hidden',!isFiles);
+  document.getElementById('problemPage').classList.toggle('hidden',!isProblems);
+  document.getElementById('blueprintViewBtn').classList.toggle('active',!isFiles&&!isProblems);
+  document.getElementById('filesViewBtn').classList.toggle('active',isFiles);
+  document.getElementById('problemsViewBtn').classList.toggle('active',isProblems);
+  updateTopHeight();
+  if(!isFiles&&!isProblems)render(false);
+}
+function closeTools(){document.getElementById('toolsPanel').classList.remove('open')}
+function withToolsClosed(action){return event=>{closeTools();action(event)}}
+document.getElementById('loadBtn').onclick=withToolsClosed(loadDefault);
+document.getElementById('toolsBtn').onclick=()=>document.getElementById('toolsPanel').classList.toggle('open');
+document.getElementById('blueprintViewBtn').onclick=()=>setView('blueprint');
+document.getElementById('filesViewBtn').onclick=()=>setView('files');
+document.getElementById('problemsViewBtn').onclick=()=>setView('problems');
+document.getElementById('treeBtn').onclick=()=>{layout='tree';document.getElementById('treeBtn').classList.add('mode-active');document.getElementById('radialBtn').classList.remove('mode-active');hasFitView=false;render()};
+document.getElementById('radialBtn').onclick=()=>{layout='radial';document.getElementById('radialBtn').classList.add('mode-active');document.getElementById('treeBtn').classList.remove('mode-active');hasFitView=false;render()};
+document.getElementById('fitBtn').onclick=fitView;
+document.getElementById('debugBtn').onclick=withToolsClosed(()=>{document.getElementById('debug').classList.toggle('open');updateTopHeight()});
+document.getElementById('file').onchange=event=>{closeTools();const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{doc=jsyaml.load(reader.result);selected=null;hasFitView=false;render();renderFileGroups();renderProblems();setStatus('已加载 '+file.name)}catch(error){setStatus(error.message,true)}};reader.readAsText(file)};
+document.getElementById('exportBtn').onclick=withToolsClosed(()=>{const blob=new Blob([jsyaml.dump(doc,{lineWidth:120})],{type:'text/yaml'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='.blueprint.yaml';link.click();URL.revokeObjectURL(link.href)});
+document.getElementById('search').oninput=event=>{const query=event.target.value.toLowerCase();if(!query){render();return}const hit=flatten(toTree()).find(node=>JSON.stringify(node).toLowerCase().includes(query));if(hit){selected=hit;drawForm();render()}};
+loadDefault();
+</script>
+</body>
+</html>
+
+
+
+
